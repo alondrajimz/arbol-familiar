@@ -7,6 +7,9 @@ const DIV = {}
 for (const [n, l] of Object.entries({ estados: 'MEX USA BRA VEN IND AUS DEU AUT NGA MYS', provincias: 'ARG CAN CHN CUB CRI ECU PAN DOM TUR ZAF NLD BEL THA IDN', departamentos: 'COL PER BOL PRY URY GTM HND SLV NIC HTI', prefecturas: 'JPN', cantones: 'CHE' })) for (const c of l.split(' ')) DIV[c] = n
 const div = c => DIV[c] || 'regiones'
 const join = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + (/^h?i/i.test(norm(l.at(-1))) ? ' e ' : ' y ') + l.at(-1)
+const ICON = { x: 'M5 5l14 14M19 5L5 19', pin: 'M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12zM12 11.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z', globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', bag: 'M5 8h14v12H5zM9 8V4h6v4M9 12v4M15 12v4' }
+const icon = n => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`; return t.content.firstChild }
+const tint = id => { const p = place(id); return `--c:${p ? map.C[cc(p)].color : 'var(--btn)'}` }
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`
 
 // ---------- Datos: viven solo en este teléfono ----------
@@ -91,8 +94,8 @@ function albumForm(p) {
 
 // ---------- Ficha del lugar ----------
 const tripCard = t => h('article', { className: 'trip' },
-  h('h3', {}, title(t)),
-  h('div', { className: 'soft' }, [when(t), t.days && pl(+t.days, 'día', 'días'), t.title && names(t).join(', ')].filter(Boolean).join(' · ')),
+  h('div', { className: 'top' }, h('div', { className: 'cal', style: tint(t.places[0]?.id), 'aria-hidden': 'true' }, t.m ? [MES[t.m - 1].slice(0, 3), h('b', {}, t.d || String(t.y).slice(2).padStart(3, '’'))] : t.y || icon('bag')), h('div', {}, h('h3', {}, title(t)),
+  h('div', { className: 'soft' }, [when(t), t.days && pl(+t.days, 'día', 'días'), t.title && names(t).join(', ')].filter(Boolean).join(' · ')))),
   t.text && h('p', {}, t.text),
   h('div', { className: 'acts' }, albumLink(t.album, 'Ver fotos'), h('button', { className: 'link', onclick: () => edit(t) }, 'Editar')))
 function open(p, fly) {
@@ -103,7 +106,7 @@ function open(p, fly) {
   const el = $('sheet'), extra = h('div')
   const toggle = (o, id) => { if (o[id]) delete o[id]; else o[id] = 1; save(); open(p) }
   el.replaceChildren(
-    h('div', { className: 'head' }, h('div', {}, h('h2', {}, p.n), isC(p) ? h('span', { className: 'soft' }, p.k) : h('button', { className: 'link soft', onclick: () => open(c, 1) }, c.n)), h('button', { className: 'x', 'aria-label': 'Cerrar', onclick: shut }, '×')),
+    h('div', { className: 'head' }, h('div', { className: 'name', style: tint(p.id) }, h('span', { className: 'pin' }, icon(isC(p) ? 'globe' : 'pin')), h('div', {}, h('h2', {}, p.n), isC(p) ? h('span', { className: 'soft' }, p.k) : h('button', { className: 'link soft', onclick: () => open(c, 1) }, c.n))), h('button', { className: 'x', 'aria-label': 'Cerrar', onclick: shut }, icon('x'))),
     h('p', { className: 'tell' }, tell(p)),
     h('div', { className: 'stack' }, been && photos(p),
       h('div', { className: been ? 'two' : 'stack' }, h('button', { className: been ? 'btn' : 'btn main', onclick: () => edit(null, p) }, 'Agregar viaje'),
@@ -142,7 +145,7 @@ function edit(trip, at, draft) {
   const sel = (k, lab, opts) => h('select', { id: 'e-' + k, 'aria-label': lab, onchange: e => { t[k] = +e.target.value || null; keep() } }, h('option', { value: '' }, lab), opts.map(([v, n]) => h('option', { value: v, selected: +t[k] === v }, n)))
   const f = (k, lab, el, hint) => h('div', { className: 'field' }, h('label', { htmlFor: 'e-' + k }, lab), el, hint && h('p', { className: 'soft' }, hint))
   const chips = h('div', { className: 'chips' }), ul = h('ul', { className: 'res', hidden: true }), er = h('p', { className: 'err', role: 'alert' })
-  const paint = () => chips.replaceChildren(...t.places.map((p, i) => h('button', { type: 'button', 'aria-label': `Quitar ${p.n || place(p.id)?.n}`, onclick: () => { t.places.splice(i, 1); keep(); paint() } }, `${p.n ? p.n + ', ' : ''}${place(p.id)?.n || p.id}  ×`)))
+  const paint = () => chips.replaceChildren(...t.places.map((p, i) => h('button', { type: 'button', style: tint(p.id), 'aria-label': `Quitar ${p.n || place(p.id)?.n}`, onclick: () => { t.places.splice(i, 1); keep(); paint() } }, `${p.n ? p.n + ', ' : ''}${place(p.id)?.n || p.id}  ×`)))
   const addP = p => {
     if (!t.places.some(q => q.id === p.id && q.n === p.n)) {
       // Una ciudad o estado reemplaza al lugar más general que ya estaba en la lista.
@@ -173,7 +176,7 @@ function edit(trip, at, draft) {
     if (!save()) { db.trips = old; memo = null; return }
     done(); toast('Viaje guardado'); after(place(t.places[0].id))
   } },
-    h('div', { className: 'head' }, h('h1', {}, exists ? 'Editar viaje' : 'Nuevo viaje'), h('button', { type: 'button', className: 'x', 'aria-label': 'Cerrar', onclick: cancel }, '×')),
+    h('div', { className: 'head' }, h('h1', {}, exists ? 'Editar viaje' : 'Nuevo viaje'), h('button', { type: 'button', className: 'x', 'aria-label': 'Cerrar', onclick: cancel }, icon('x'))),
     h('div', { className: 'field' }, h('label', { htmlFor: 'e-pq' }, '¿A dónde fuiste?'), chips, pq, ul),
     h('div', { className: 'field' }, h('span', { className: 'lab' }, '¿Cuándo empezó?'), h('div', { className: 'when' }, sel('d', 'Día', Array.from({ length: 31 }, (_, i) => [i + 1, i + 1])), sel('m', 'Mes', MES.map((m, i) => [i + 1, m])), inp('y', { inputMode: 'numeric', maxLength: 4, placeholder: 'Año', 'aria-label': 'Año' })), h('p', { className: 'soft' }, 'Si no recuerdas el día o el mes, déjalos vacíos.')),
     f('days', '¿Cuántos días?', inp('days', { inputMode: 'numeric', maxLength: 4 })),
@@ -203,12 +206,11 @@ function diary() {
 }
 function places() {
   const s = state(), cs = Object.keys(s.countries).map(c => map.C[c]).sort((a, b) => nReg(b.id) - nReg(a.id) || a.n.localeCompare(b.n, 'es'))
-  const num = (n, a, b) => h('div', {}, h('b', {}, n), n === 1 ? a : b), regs = cs.filter(c => c.regs.length > 1).reduce((a, c) => a + nReg(c.id), 0)
+  const num = (n, a, b, i, c) => h('div', { style: '--c:' + c }, h('i', {}, icon(i)), h('b', {}, n), n === 1 ? a : b), regs = cs.filter(c => c.regs.length > 1).reduce((a, c) => a + nReg(c.id), 0)
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: restore })
   $('v-lugares').replaceChildren(h('h1', {}, 'Lugares'),
-    h('div', { className: 'nums' }, num(cs.length, 'país', 'países'), num(regs, 'estado', 'estados'), num(db.trips.length, 'viaje', 'viajes')),
-    ...cs.map(c => { const all = c.regs.length, n = s.countries[c.id] === 2 ? all : nReg(c.id); return h('button', { className: 'pais', onclick: () => open(c, 1) }, h('span', {}, h('b', {}, c.n), h('span', { className: 'soft' }, all === 1 || n === all ? 'Completo' : `${n} de ${all} ${div(c.id)}`)), h('span', { className: 'bar' }, h('i', { style: `width:${n / all * 100}%` }))) }),
-    cs.length ? '' : empty('Todavía no hay lugares. Toca uno en el mapa o agrega un viaje.'),
+    h('div', { className: 'nums' }, num(cs.length, 'país', 'países', 'globe', '#0a84ff'), num(regs, 'estado', 'estados', 'pin', '#16a673'), num(db.trips.length, 'viaje', 'viajes', 'bag', '#f08c00')),
+    cs.length ? h('div', { className: 'list' }, cs.map(c => { const all = c.regs.length, n = s.countries[c.id] === 2 ? all : nReg(c.id); return h('button', { className: 'pais', style: tint(c.id), onclick: () => open(c, 1) }, h('span', {}, h('b', {}, c.n), h('span', { className: 'soft' }, all === 1 || n === all ? 'Completo' : `${n} de ${all} ${div(c.id)}`)), h('span', { className: 'bar' }, h('i', { style: `width:${n / all * 100}%` }))) })) : empty('Todavía no hay lugares. Toca uno en el mapa o agrega un viaje.'),
     h('div', { className: 'back' }, h('h3', {}, 'Respaldo'), h('p', {}, 'Tus viajes se guardan solo en este teléfono. Guarda una copia de vez en cuando, por ejemplo en iCloud Drive.'),
       h('div', { className: 'two' }, h('button', { className: 'btn', onclick: backup }, 'Guardar copia'), h('button', { className: 'btn', onclick: () => file.click() }, 'Recuperar copia')), file),
     h('p', { className: 'soft', style: 'margin-top:20px' }, 'Mapa: Natural Earth. Ciudades: GeoNames (CC BY 4.0).'))

@@ -37,8 +37,16 @@ function makeMap(cv, topo, paises, { state, onTap }) {
     co.lab = co.regs.length > 1 ? co.main : big.lab
   }
   const all = Object.values(C)
+  // Un color por país, siempre el mismo, y distinto al de sus vecinos.
+  const COLORS = ['#7d5ce6', '#0a84ff', '#f08c00', '#16a673', '#12a5bf', '#c25ad6'], gs = topo.objects.r.geometries, near = {}
+  topojson.neighbors(gs).forEach((l, i) => { const a = gs[i].properties.c; for (const j of l) if (gs[j].properties.c !== a) (near[a] ??= new Set()).add(gs[j].properties.c) })
+  const rank = ['MEX', 'USA', ...Object.keys(C).sort()], used6 = COLORS.map(() => 0)
+  for (const c of rank) if (!C[c].color) {
+    const busy = new Set([...near[c] || []].map(n => C[n]?.color)), free = COLORS.map((x, i) => i).filter(i => !busy.has(COLORS[i])), i = (free.length ? free : [0]).reduce((a, b) => used6[b] < used6[a] ? b : a)
+    C[c].color = COLORS[i]; used6[i]++
+  }
   let w = 1, h = 1, dpr = 1, k = 1, tx = 0, ty = 0, sel = null, raf = 0, col = {}, anim = 0
-  const pal = () => { const s = getComputedStyle(document.documentElement); for (const n of ['sea', 'land', 'line', 'pale', 'full', 'ink']) col[n] = s.getPropertyValue('--' + n).trim() }
+  const pal = () => { const s = getComputedStyle(document.documentElement); for (const n of ['sea', 'land', 'line', 'ink']) col[n] = s.getPropertyValue('--' + n).trim() }
   const lim = () => {
     const min = Math.min(w, h * 1.3) / W * .95
     k = Math.max(min, Math.min(k, 260))
@@ -72,8 +80,8 @@ function makeMap(cv, topo, paises, { state, onTap }) {
     ctx.setTransform(S, 0, 0, S, tx * dpr, ty * dpr); ctx.lineJoin = 'round'
     for (const c of vis) {
       const tone = s.countries[c.id]
-      ctx.fillStyle = tone === 2 ? col.full : tone ? col.pale : col.land; ctx.fill(c.path)
-      if (tone === 1) { ctx.fillStyle = col.full; for (const r of c.regs) if (s.regions[r.id] && seen(r.b)) ctx.fill(r.path) }
+      ctx.fillStyle = tone === 2 ? c.color : col.land; ctx.fill(c.path)
+      if (tone === 1) { ctx.fillStyle = c.color; ctx.globalAlpha = .3; ctx.fill(c.path); ctx.globalAlpha = 1; for (const r of c.regs) if (s.regions[r.id] && seen(r.b)) ctx.fill(r.path) }
       if (fine(c)) { ctx.strokeStyle = tone ? col.land : col.line; ctx.globalAlpha = tone ? .75 : .55; ctx.lineWidth = .8 / k; ctx.stroke(c.inner); ctx.globalAlpha = 1 }
     }
     ctx.strokeStyle = col.line; ctx.lineWidth = 1 / k
@@ -82,7 +90,7 @@ function makeMap(cv, topo, paises, { state, onTap }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     const used = []
     const label = (t, x, y, room, size, weight) => {
-      ctx.font = `${weight} ${size}px Overpass,system-ui,sans-serif`
+      ctx.font = `${weight} ${size}px -apple-system,BlinkMacSystemFont,system-ui,sans-serif`
       const m = ctx.measureText(t).width, b = [x - m / 2 - 3, y - size / 2 - 2, x + m / 2 + 3, y + size / 2 + 2]
       if (m > room || b[2] < 0 || b[0] > w || used.some(u => u[0] < b[2] && u[2] > b[0] && u[1] < b[3] && u[3] > b[1])) return
       used.push(b); ctx.lineWidth = 3; ctx.strokeStyle = col.land; ctx.globalAlpha = .85; ctx.strokeText(t, x, y); ctx.globalAlpha = 1; ctx.fillStyle = col.ink; ctx.fillText(t, x, y)
@@ -156,7 +164,6 @@ function makeMap(cv, topo, paises, { state, onTap }) {
   }
   new ResizeObserver(size).observe(cv); size(); pal()
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { pal(); redraw() })
-  document.fonts?.ready.then(redraw)
   return {
     R, C, redraw, fly, grow, box, zoom: f => zoomAt(w / 2, h / 2, f), select: p => { sel = p; redraw() },
     at: (lon, lat, d = 1.2) => [X(lon) - d, Y(lat) - d, X(lon) + d, Y(lat) + d],
