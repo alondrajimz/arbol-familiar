@@ -84,9 +84,10 @@ function makeMap(cv, topo, paises, { state, onTap }) {
       if (tone === 1) { ctx.fillStyle = c.color; ctx.globalAlpha = .3; ctx.fill(c.path); ctx.globalAlpha = 1; for (const r of c.regs) if (s.regions[r.id] && seen(r.b)) ctx.fill(r.path) }
       if (fine(c)) { ctx.strokeStyle = tone ? col.land : col.line; ctx.globalAlpha = tone ? .75 : .55; ctx.lineWidth = .8 / k; ctx.stroke(c.inner); ctx.globalAlpha = 1 }
     }
-    ctx.strokeStyle = col.line; ctx.lineWidth = 1 / k
+    ctx.strokeStyle = col.line; ctx.lineWidth = .8 / k
     for (const c of vis) ctx.stroke(c.outer)
-    if (sel) { ctx.strokeStyle = col.ink; ctx.lineWidth = 2.5 / k; ctx.stroke(sel.outer || sel.path) }
+    // Selección sin contorno: solo un velo suave del color del país si aún no está pintado.
+    if (sel && !(sel.regs ? s.countries[sel.id] : s.regions[sel.id] || s.countries[sel.c] === 2)) { ctx.fillStyle = (sel.regs ? sel : C[sel.c]).color; ctx.globalAlpha = .16; ctx.fill(sel.path); ctx.globalAlpha = 1 }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     const used = []
     const label = (t, x, y, room, size, weight) => {
@@ -99,7 +100,7 @@ function makeMap(cv, topo, paises, { state, onTap }) {
     for (const t of s.towns) {
       const x = X(t.x) * k + tx, y = Y(t.y) * k + ty
       if (k < 3 || x < 0 || x > w || y < 0 || y > h) continue
-      ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = col.ink; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = col.land; ctx.stroke()
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = (C[t.id] || C[R[t.id].c]).color; ctx.stroke()
       if (k > 12) label(t.n, x, y - 13, 200, 14, 700)
     }
     for (const c of vis.sort((a, b) => b.area - a.area)) {
